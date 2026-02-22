@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CorridorSweeper (ROW Minesweeper)</title>
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#111826;
+    --text:#e7eefc;
+    --muted:#98a2b3;
+    --gridbg:#0f172a;
+    --unknown:#334155;
+    --green:#00b050;  /* Excel green */
+    --blue:#0070c0;   /* Excel-ish blue */
+    --yellow:#ffc000; /* Excel-ish yellow */
+    --red:#ff0000;    /* Excel red */
+    --border:#000000;
+    --thin:#1f2937;
+    --accent:#60a5fa;
+  }
+  body{
+    margin:0;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    background:linear-gradient(180deg, var(--bg), #070a0f);
+    color:var(--text);
+  }
+  .wrap{
+    display:grid;
+    grid-template-columns: 1fr;
+    gap:16px;
+    padding:16px;
+    box-sizing:border-box;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .card{
+    background: rgba(17,24,38,0.92);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+    overflow:hidden;
+  }
+  .card h2{
+    margin:0;
+    padding:14px 14px 10px 14px;
+    font-size: 16px;
+    letter-spacing: 0.2px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .boardWrap{
+    padding: 12px;
+  }
+  canvas{
+    width:100%;
+    height:auto;
+    background: var(--gridbg);
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.10);
+    display:block;
+  }
+  .panel{
+    padding: 12px 14px 14px 14px;
+  }
+  .row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    gap:10px;
+  }
+  .row:last-child{ border-bottom:0; }
+  .k{ color: var(--muted); font-size: 13px; }
+  .v{ font-variant-numeric: tabular-nums; font-size: 14px; }
+  .btnbar{
+    display:flex;
+    gap:10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+  button{
+    appearance:none;
+    border:1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.04);
+    color: var(--text);
+    padding:10px 12px;
+    border-radius: 10px;
+    cursor:pointer;
+    font-weight:600;
+    font-size: 13px;
+  }
+  button:hover{ border-color: rgba(255,255,255,0.22); background: rgba(255,255,255,0.06); }
+  button.primary{
+    border-color: rgba(96,165,250,0.55);
+    background: rgba(96,165,250,0.12);
+  }
+  .hint{
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .pill{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.03);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .dot{ width:10px; height:10px; border-radius: 99px; display:inline-block; }
+  .dot.green{ background: var(--green); }
+  .dot.red{ background: var(--red); }
+  .dot.unk{ background: var(--unknown); }
+  .win{
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(16,185,129,0.35);
+    background: rgba(16,185,129,0.10);
+    color: #d1fae5;
+    font-weight: 700;
+    display:none;
+  }
+  .loss{
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(239,68,68,0.35);
+    background: rgba(239,68,68,0.10);
+    color: #fee2e2;
+    font-weight: 700;
+    display:none;
+  }
+  .mini{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-top: 10px;
+  }
+  .small{
+    font-size:12px;
+    color: var(--muted);
+  }
+
+  .scoreGrid{
+    display:grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  @media (min-width: 900px){
+    .scoreGrid{
+      grid-template-columns: 1fr 1fr;
+      column-gap: 18px;
+    }
+    .scoreGrid .row{
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+  }
+
+
+  .controls{
+    display:grid;
+    grid-template-columns: 1fr 90px;
+    gap: 10px 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .controls label{
+    color: var(--muted);
+    font-size: 12px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .controls input[type="range"]{
+    width:100%;
+  }
+  .controls .val{
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    font-size: 12px;
+    min-width: 48px;
+    text-align:right;
+  }
+
+
+  @media (max-width: 900px){
+    .wrap{ padding: 14px; }
+    h1{ font-size: 18px; }
+    .subtitle{ font-size: 12px; }
+    .pill{ font-size: 12px; padding: 6px 10px; border-radius: 999px; }
+    button{ padding: 10px 12px; border-radius: 12px; }
+  }
+
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2>CorridorSweeper — connect <span style="color:var(--accent)">B10</span> → <span style="color:var(--accent)">CW11</span> through Granted (green) landowners</h2>
+      <div class="boardWrap">
+        <div id="scrollWrap" style="max-height:70vh; overflow:auto; -webkit-overflow-scrolling:touch; border-radius:14px; border:1px solid rgba(255,255,255,0.10); background:rgba(0,0,0,0.10); touch-action: pan-x pan-y;">
+<canvas id="board" width="1400" height="360"></canvas>
+</div>
+        <div class="mini">
+          <span class="pill"><span class="dot unk"></span> Unknown</span>
+          <span class="pill"><span class="dot green"></span> Granted</span>
+          <span class="pill"><span class="dot red"></span> LNI</span>
+          <span class="pill"><span class="dot" style="background:var(--blue)"></span> PN</span>
+          <span class="pill"><span class="dot" style="background:var(--yellow)"></span> Pending</span>
+          <span class="pill"><b>Click</b> any tract to reveal the whole ownership cluster</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Scoreboard</h2>
+      <div class="panel">
+        <div class="scoreGrid">
+        <div class="row"><div class="k">Seed</div><div class="v" id="seed"></div></div>
+        <div class="row"><div class="k">Clicks (contacts)</div><div class="v" id="clicks">0</div></div>
+        <div class="row"><div class="k">Days (7 clicks/day)</div><div class="v" id="days">0</div></div>
+
+        <div class="row"><div class="k">Granted (green) landowners</div><div class="v" id="gOwners">0</div></div>
+        <div class="row"><div class="k">Granted tracts (clusters)</div><div class="v" id="gTracts">0</div></div>
+
+        <div class="row"><div class="k">PN (blue) landowners</div><div class="v" id="pOwners">0</div></div>
+        <div class="row"><div class="k">PN tracts (clusters)</div><div class="v" id="pTracts">0</div></div>
+        <div class="row"><div class="k">Pending landowners (currently)</div><div class="v" id="pendNow">0</div></div>
+
+        <div class="row"><div class="k">LNI landowners</div><div class="v" id="rOwners">0</div></div>
+        <div class="row"><div class="k">LNI tracts</div><div class="v" id="rTracts">0</div></div>
+
+        <div class="row"><div class="k">Path status</div><div class="v" id="path">Not connected</div></div>
+
+        </div>
+
+
+        <div class="controls" id="controls">
+          <label>
+            LNI %
+            <span class="val" id="lniVal">12%</span>
+          </label>
+          <input id="lniPct" type="range" min="0" max="60" value="12" step="1"/>
+
+          <label>
+            PN % (of non‑LNI)
+            <span class="val" id="pnVal">20%</span>
+          </label>
+          <input id="pnPct" type="range" min="0" max="80" value="20" step="1"/>
+
+          <label>
+            Pending %
+            <span class="val" id="pendVal">30%</span>
+          </label>
+          <input id="pendPct" type="range" min="0" max="90" value="30" step="1"/>
+        </div>
+
+
+        <div class="btnbar">
+          <button class="primary" id="newGame">New random board</button>
+          <button id="revealStart">Reveal start cluster (B10)</button>
+          <button id="plusDay">+1 day</button>
+          <button id="toggleBorders">Toggle parcel borders</button>
+          <button id="revealLNI" style="display:none;">Reveal all LNI</button>
+        </div>
+
+        <div class="win" id="win">✅ Connected! You’ve established a continuous Granted corridor.</div>
+        <div class="loss" id="loss">⚠️ Start or End is LNI. Generate a new board or try again.</div>
+
+        <div class="hint">
+          <div><b>Model</b>: 50 miles × 10 miles corridor at quarter-section resolution (20 × 100 = 2,000 tracts).</div>
+          <div><b>Ownership</b>: 1,460 landowners, 1–5 contiguous tracts each, direction-neutral clustering.</div>
+          <div><b>LNI</b>: 12% of landowners randomly assigned LNI (owner-level).</div>
+          <div><b>PN</b>: 20% of non-LNI landowners are Price Negotiators (blue).</div>
+          <div><b>Pending</b>: 30% of landowners respond after 1–7 days (or never) — shown as yellow overlay.</div>
+          <div class="small" style="margin-top:8px;">
+            Coordinates: B10 is (row 8, col 0). CW11 is (row 9, col 99) in this 20×100 model.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // Board dimensions (tracts)
+  const ROWS = 20;        // 10 miles wide, 2 tracts/mile
+  const COLS = 100;       // 50 miles long, 2 tracts/mile
+  const TOTAL = ROWS * COLS;
+
+  // Targets in tract-grid coordinates (0-based)
+  // Excel tract area is rows 2..21 and cols 2..101; B2 => (0,0). CW20 => (18,99).
+  const START = {r: 8, c: 0};       // B10
+  const END   = {r: 9, c: 99};      // CW11
+
+  // Game params
+  const OWNER_COUNT = 1460;
+  const MAX_TRACTS_PER_OWNER = 5;
+  let LNI_RATE = 0.12;
+  let PN_RATE  = 0.20;       // of non-LNI landowners
+  let PENDING_OWNER_RATE = 0.30; // of all landowners
+  const CLICKS_PER_DAY = 7;
+
+  // Pending duration distribution (within the 30% pending landowners)
+  // 12%:1d, 18%:2d, 20%:3d, 20%:4d, 10%:5d, 7%:6d, 8%:7d, 5%:never
+  const PENDING_BUCKETS = [
+    {d:1, w:12}, {d:2, w:18}, {d:3, w:20}, {d:4, w:20},
+    {d:5, w:10}, {d:6, w:7},  {d:7, w:8},  {d:-1, w:5}
+  ];
+
+  // Visuals
+  const COLORS = {
+    unknown: getCSS('--unknown'),
+    green:   getCSS('--green'),
+    blue:    getCSS('--blue'),
+    yellow:  getCSS('--yellow'),
+    red:     getCSS('--red'),
+    border:  getCSS('--border'),
+    thin:    getCSS('--thin'),
+    accent:  getCSS('--accent'),
+  };
+
+  // Canvas setup
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+
+  // Responsive sizing: we render at fixed internal resolution but choose cell size based on canvas width
+  function computeCellSize() {
+    const padding = 12;
+    const w = canvas.width - padding*2;
+    const h = canvas.height - padding*2;
+    return {
+      pad: padding,
+      cw: Math.floor(w / COLS),
+      ch: Math.floor(h / ROWS),
+    };
+  }
+
+  // State
+  let seed = '';
+  let showBorders = true;
+
+  // ownerOf[r][c] = ownerId (0..OWNER_COUNT-1)
+  let ownerOf = [];
+  // parcels[ownerId] = array of {r,c}
+  let parcels = [];
+  // ownerState[ownerId] = 0 unknown, 1 granted, 2 lni
+  let ownerState = [];
+  // revealed[ownerId] boolean (revealed or not)
+  let revealed = [];
+  // lniOwners set
+  let lniSet = new Set();
+  // pnOwners set
+  let pnSet = new Set();
+  // start/end owners are protected from LNI/PN/Pending
+  let protectedOwners = new Set();
+
+  // ownerPendingDuration[oid]: 0=not pending, 1..7 days, -1=never resolves
+  let ownerPendingDuration = [];
+  // ownerPendingEnd[oid]: 0=not started, >0=last day pending, -1=never
+  let ownerPendingEnd = [];
+
+  // scoring
+  let clicks = 0;
+  let daySkip = 0; // manual day advances (+1 day button)
+  let gOwners = 0, pOwners = 0, rOwners = 0;
+  let gTracts = 0, pTracts = 0, rTracts = 0;
+  let pendNow = 0;
+  let connected = false;
+  let flashOn = true;
+  let lastPath = null;
+
+  // UI
+  const elSeed = document.getElementById('seed');
+  const elClicks = document.getElementById('clicks');
+  const elDays = document.getElementById('days');
+  const elGOwners = document.getElementById('gOwners');
+  const elROwners = document.getElementById('rOwners');
+  const elGTracts = document.getElementById('gTracts');
+  const elPOwners = document.getElementById('pOwners');
+  const elPTracts = document.getElementById('pTracts');
+  const elPendNow = document.getElementById('pendNow');
+  const elRTracts = document.getElementById('rTracts');
+  const elPath = document.getElementById('path');
+  const elWin = document.getElementById('win');
+  const elLoss = document.getElementById('loss');
+
+  // Controls
+  const elLniPct = document.getElementById('lniPct');
+  const elPnPct  = document.getElementById('pnPct');
+  const elPendPct= document.getElementById('pendPct');
+  const elLniVal = document.getElementById('lniVal');
+  const elPnVal  = document.getElementById('pnVal');
+  const elPendVal= document.getElementById('pendVal');
+
+  function syncRatesFromControls(){
+    LNI_RATE = (parseInt(elLniPct.value, 10) || 0) / 100.0;
+    PN_RATE  = (parseInt(elPnPct.value, 10)  || 0) / 100.0;
+    PENDING_OWNER_RATE = (parseInt(elPendPct.value,10) || 0) / 100.0;
+
+    elLniVal.textContent = `${Math.round(LNI_RATE*100)}%`;
+    elPnVal.textContent  = `${Math.round(PN_RATE*100)}%`;
+    elPendVal.textContent= `${Math.round(PENDING_OWNER_RATE*100)}%`;
+  }
+
+
+  function getDayNow(){
+    // Days progress based on contacts (7/day) plus any manual skips
+    return Math.max(0, Math.ceil(clicks / CLICKS_PER_DAY) + daySkip);
+  }
+
+  // Update labels live (applies on next New Board)
+  for (const el of [elLniPct, elPnPct, elPendPct]){
+    el.addEventListener('input', () => syncRatesFromControls());
+  }
+
+
+
+  document.getElementById('newGame').addEventListener('click', () => newGame());
+  document.getElementById('revealStart').addEventListener('click', () => revealClusterAt(START.r, START.c));
+  document.getElementById('toggleBorders').addEventListener('click', () => { showBorders = !showBorders; draw(); });
+  document.getElementById('plusDay').addEventListener('click', () => { daySkip += 1; connected = checkConnected(); updateUI(); draw(); });
+
+
+  const btnRevealLNI = document.getElementById('revealLNI');
+  btnRevealLNI.addEventListener('click', () => revealAllLNI());
+
+
+  // Click handler
+  canvas.addEventListener('click', (ev) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    const y = (ev.clientY - rect.top)  * (canvas.height / rect.height);
+    const {pad, cw, ch} = computeCellSize();
+    const c = Math.floor((x - pad) / cw);
+    const r = Math.floor((y - pad) / ch);
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+    revealClusterAt(r, c);
+  });
+
+  function updateUI() {
+    // recompute pending landowners currently
+    const dayNow = getDayNow();
+    pendNow = 0;
+    for (let i=0;i<revealed.length;i++){
+      if (!revealed[i]) continue;
+      const pe = ownerPendingEnd[i];
+      const isPend = (pe === -1) || (pe > 0 && dayNow <= pe);
+      if (isPend) pendNow += 1;
+    }
+
+    elSeed.textContent = seed;
+    elClicks.textContent = clicks.toString();
+    elDays.textContent = getDayNow().toString();
+    elGOwners.textContent = gOwners.toString();
+    elROwners.textContent = rOwners.toString();
+    elGTracts.textContent = gTracts.toString();
+    elPOwners.textContent = pOwners.toString();
+    elPTracts.textContent = pTracts.toString();
+    elPendNow.textContent = pendNow.toString();
+    elRTracts.textContent = rTracts.toString();
+
+    if (connected) {
+      elPath.textContent = 'Connected ✅';
+      elPath.style.color = '#d1fae5';
+      elWin.style.display = 'block';
+      btnRevealLNI.style.display = 'inline-block';
+    } else {
+      elPath.textContent = 'Not connected';
+      elPath.style.color = '';
+      elWin.style.display = 'none';
+      btnRevealLNI.style.display = 'none';
+    }
+
+    // If start or end revealed and LNI -> show loss banner (not game over, but signals impossible unless re-route around?)
+    // In this ruleset, you must connect via green, so start/end being red makes it impossible.
+    const sOwner = ownerOf[START.r][START.c];
+    const eOwner = ownerOf[END.r][END.c];
+    const sRevealed = revealed[sOwner];
+    const eRevealed = revealed[eOwner];
+    const sLni = ownerState[sOwner] === 2;
+    const eLni = ownerState[eOwner] === 2;
+    if ((sRevealed && sLni) || (eRevealed && eLni)) {
+      elLoss.style.display = 'block';
+    } else {
+      elLoss.style.display = 'none';
+    }
+  }
+
+  
+  function revealAllLNI(){
+    // Reveal all LNI owners without counting as contacts
+    const dayNow = getDayNow();
+    for (const oid of lniSet){
+      if (!revealed[oid]){
+        revealed[oid] = true;
+        ownerState[oid] = 2;
+        rOwners += 1;
+        rTracts += 1;
+
+        // Start pending timer if this landowner is in the pending cohort
+        if (ownerPendingEnd[oid] === 0){
+          const d = ownerPendingDuration[oid];
+          if (d === 0) ownerPendingEnd[oid] = 0;
+          else if (d === -1) ownerPendingEnd[oid] = -1;
+          else ownerPendingEnd[oid] = dayNow + d - 1;
+        }
+      }
+    }
+    updateUI();
+    draw();
+  }
+
+
+function revealClusterAt(r, c) {
+    const oid = ownerOf[r][c];
+    if (revealed[oid]) return;
+
+    revealed[oid] = true;
+    clicks += 1;
+
+    // Determine owner type
+    const isLni = lniSet.has(oid);
+    const isPn  = (!isLni) && pnSet.has(oid);
+    ownerState[oid] = isLni ? 2 : (isPn ? 3 : 1);
+
+    // Tract == landowner/cluster in this version (your new rule)
+    if (isLni) {
+      rOwners += 1;
+      rTracts += 1;
+    } else if (isPn) {
+      pOwners += 1;
+      pTracts += 1;
+    } else {
+      gOwners += 1;
+      gTracts += 1;
+    }
+
+    // Start pending timer for this landowner if applicable
+    const dayNow = getDayNow();
+    if (ownerPendingEnd[oid] === 0){
+      const d = ownerPendingDuration[oid];
+      if (d === 0) ownerPendingEnd[oid] = 0;
+      else if (d === -1) ownerPendingEnd[oid] = -1;
+      else ownerPendingEnd[oid] = dayNow + d - 1;
+    }
+
+    // Update "pending now" counter (recomputed in updateUI for simplicity)
+
+    connected = checkConnected();
+    updateUI();
+    draw();
+  }
+
+  // Path exists through revealed + granted tracts (4-neighbor)
+  function checkConnected() {
+    const startOid = ownerOf[START.r][START.c];
+    const endOid = ownerOf[END.r][END.c];
+
+    // Start and end must be revealed, not LNI, and not pending
+    const dayNow = getDayNow();
+    if (!revealed[startOid] || ownerState[startOid] === 2 || ownerState[startOid] === 3) return false;
+    if (!revealed[endOid]   || ownerState[endOid]   === 2 || ownerState[endOid]   === 3) return false;
+
+    const ps = ownerPendingEnd[startOid];
+    const pe = ownerPendingEnd[endOid];
+    const sPending = (ps === -1) || (ps > 0 && dayNow <= ps);
+    const ePending = (pe === -1) || (pe > 0 && dayNow <= pe);
+    if (sPending || ePending) return false;
+
+    const q = [];
+    const seen = new Uint8Array(TOTAL);
+
+    const startIdx = START.r * COLS + START.c;
+    q.push(startIdx);
+    seen[startIdx] = 1;
+
+    while (q.length) {
+      const idx = q.shift();
+      const r = Math.floor(idx / COLS);
+      const c = idx % COLS;
+
+      if (r === END.r && c === END.c) return true;
+
+      for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        const nidx = nr * COLS + nc;
+        if (seen[nidx]) continue;
+
+        const oid = ownerOf[nr][nc];
+        if (!revealed[oid]) continue;
+        if (ownerState[oid] === 2 || ownerState[oid] === 3) continue;
+
+        const dayNow = getDayNow();
+        const pe = ownerPendingEnd[oid];
+        const isPending = (pe === -1) || (pe > 0 && dayNow <= pe);
+        if (isPending) continue;
+
+        seen[nidx] = 1;
+        q.push(nidx);
+      }
+    }
+    return false;
+  }
+
+
+  function computeHighlightPath(){
+    const startOid = ownerOf[START.r][START.c];
+    if (!revealed[startOid]) return null;
+
+    const dayNow = Math.ceil(clicks / CLICKS_PER_DAY);
+    function isPendingOwner(oid){
+      const pe = ownerPendingEnd[oid];
+      return (pe === -1) || (pe > 0 && dayNow <= pe);
+    }
+
+    const sIdx = START.r * COLS + START.c;
+    const eIdx = END.r * COLS + END.c;
+
+    // BFS helper that returns a single shortest path either to END (if reachable)
+    // or to the best "closest-to-end" reachable cell.
+    function bfsPath(passableFn){
+      const parent = new Int32Array(TOTAL);
+      parent.fill(-1);
+      const depth = new Int32Array(TOTAL);
+      depth.fill(-1);
+      const seen = new Uint8Array(TOTAL);
+
+      if (!passableFn(START.r, START.c)) return null;
+
+      const q = [sIdx];
+      seen[sIdx]=1;
+      depth[sIdx]=0;
+
+      let bestIdx = sIdx;
+      let bestMan = Math.abs(START.r - END.r) + Math.abs(START.c - END.c);
+      let bestDepth = 0;
+
+      while (q.length){
+        const idx = q.shift();
+        const r = Math.floor(idx / COLS);
+        const c = idx % COLS;
+
+        const man = Math.abs(r - END.r) + Math.abs(c - END.c);
+        const d = depth[idx];
+        if (man < bestMan || (man === bestMan && d < bestDepth)){
+          bestIdx = idx; bestMan = man; bestDepth = d;
+        }
+
+        if (idx === eIdx) break;
+
+        for (const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const nr=r+dr, nc=c+dc;
+          if (nr<0||nr>=ROWS||nc<0||nc>=COLS) continue;
+          const nidx = nr*COLS+nc;
+          if (seen[nidx]) continue;
+          if (!passableFn(nr,nc)) continue;
+          seen[nidx]=1;
+          parent[nidx]=idx;
+          depth[nidx]=d+1;
+          q.push(nidx);
+        }
+      }
+
+      const target = seen[eIdx] ? eIdx : bestIdx;
+
+      const path = new Set();
+      let cur = target;
+      while (cur !== -1){
+        path.add(cur);
+        if (cur === sIdx) break;
+        cur = parent[cur];
+      }
+      return { path, reachedEnd: !!seen[eIdx] };
+    }
+
+    // Passability #1 (preferred): GREEN ONLY, and not pending (win path criteria)
+    function passableGreen(r,c){
+      const oid = ownerOf[r][c];
+      if (!revealed[oid]) return false;
+      if (ownerState[oid] !== 1) return false; // green only (PN/LNI excluded)
+      if (isPendingOwner(oid)) return false;   // pending not allowed for winning path
+      return true;
+    }
+
+    // Passability #2 (fallback): allow pending (yellow) as "temporarily passable" for planning highlight
+    function passableWithPending(r,c){
+      const oid = ownerOf[r][c];
+      if (!revealed[oid]) return false;
+      if (isPendingOwner(oid)) return true;    // pending allowed in highlight
+      return ownerState[oid] === 1;            // otherwise green only
+    }
+
+    // Prefer a full green route if it exists
+    const greenRes = bfsPath(passableGreen);
+    if (greenRes && greenRes.reachedEnd) return greenRes.path;
+
+    // Otherwise show best-so-far using pending as temporarily passable
+    const pendRes = bfsPath(passableWithPending);
+    return pendRes ? pendRes.path : null;
+  }
+
+  // Draw board
+  function draw() {
+    const {pad, cw, ch} = computeCellSize();
+
+    // background
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = getCSS('--gridbg');
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw cells
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const oid = ownerOf[r][c];
+        let fill = COLORS.unknown;
+
+        if (revealed[oid]) {
+          const dayNow = getDayNow();
+          const pe = ownerPendingEnd[oid];
+          const isPending = (pe === -1) || (pe > 0 && dayNow <= pe);
+          if (isPending) {
+            fill = COLORS.yellow;
+          } else {
+            if (ownerState[oid] === 2) fill = COLORS.red;
+            else if (ownerState[oid] === 3) fill = COLORS.blue;
+            else fill = COLORS.green;
+          }
+        }
+
+        const x = pad + c * cw;
+        const y = pad + r * ch;
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, cw, ch);
+      }
+    }
+
+
+    // Compute / refresh highlight set each draw (depends on day/pending resolution)
+    lastPath = computeHighlightPath();
+
+    if (flashOn && lastPath){
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2;
+      for (const idx of lastPath){
+        const rr = Math.floor(idx / COLS);
+        const cc = idx % COLS;
+        const x = pad + cc * cw;
+        const y = pad + rr * ch;
+        ctx.strokeRect(x+2, y+2, cw-4, ch-4);
+      }
+      ctx.restore();
+    }
+
+    // Start/end markers
+    drawMarker(START.r, START.c, 'S');
+    drawMarker(END.r, END.c, 'E');
+
+    // Parcel borders (cluster outlines)
+    if (showBorders) {
+      ctx.strokeStyle = COLORS.border;
+      ctx.lineWidth = 2;
+
+      // Draw boundaries where neighbor owner differs (no interior borders)
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const oid = ownerOf[r][c];
+          const x = pad + c * cw;
+          const y = pad + r * ch;
+
+          // top
+          if (r === 0 || ownerOf[r-1][c] !== oid) {
+            line(x, y, x+cw, y);
+          }
+          // bottom
+          if (r === ROWS-1 || ownerOf[r+1][c] !== oid) {
+            line(x, y+ch, x+cw, y+ch);
+          }
+          // left
+          if (c === 0 || ownerOf[r][c-1] !== oid) {
+            line(x, y, x, y+ch);
+          }
+          // right
+          if (c === COLS-1 || ownerOf[r][c+1] !== oid) {
+            line(x+cw, y, x+cw, y+ch);
+          }
+        }
+      }
+    } else {
+      // subtle grid if borders off
+      ctx.strokeStyle = COLORS.thin;
+      ctx.lineWidth = 1;
+      for (let c = 0; c <= COLS; c++) line(pad + c*cw, pad, pad + c*cw, pad + ROWS*ch);
+      for (let r = 0; r <= ROWS; r++) line(pad, pad + r*ch, pad + COLS*cw, pad + r*ch);
+    }
+  }
+
+  function drawMarker(r, c, label) {
+    const {pad, cw, ch} = computeCellSize();
+    const x = pad + c * cw;
+    const y = pad + r * ch;
+
+    ctx.save();
+    ctx.strokeStyle = COLORS.accent;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x+1.5, y+1.5, cw-3, ch-3);
+
+    ctx.fillStyle = 'rgba(96,165,250,0.20)';
+    ctx.fillRect(x, y, cw, ch);
+
+    ctx.fillStyle = '#e7eefc';
+    ctx.font = `bold ${Math.max(10, Math.min(cw, ch) - 2)}px ui-sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + cw/2, y + ch/2);
+    ctx.restore();
+  }
+
+  function line(x1,y1,x2,y2){
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x2,y2);
+    ctx.stroke();
+  }
+
+  // --- Board generation ---
+  // We generate exactly 1,460 owners with max 5 tracts each by merging adjacent singleton cells.
+  function generateOwnership(seedStr) {
+    // Deterministic PRNG
+    const rng = mulberry32(hashString(seedStr));
+
+    // ownerOf as unique id per cell
+    let grid = new Array(ROWS);
+    let size = new Map();
+    let active = new Set();
+    for (let r=0; r<ROWS; r++){
+      grid[r] = new Array(COLS);
+      for (let c=0; c<COLS; c++){
+        const id = r*COLS + c;
+        grid[r][c] = id;
+        size.set(id, 1);
+        active.add(id);
+      }
+    }
+
+    // Build edge list of adjacencies
+    let edges = [];
+    function rebuildEdges(){
+      edges = [];
+      for (let r=0; r<ROWS; r++){
+        for (let c=0; c<COLS; c++){
+          const a = grid[r][c];
+          if (r+1 < ROWS){
+            const b = grid[r+1][c];
+            if (a !== b) edges.push([Math.min(a,b), Math.max(a,b)]);
+          }
+          if (c+1 < COLS){
+            const b = grid[r][c+1];
+            if (a !== b) edges.push([Math.min(a,b), Math.max(a,b)]);
+          }
+        }
+      }
+    }
+    rebuildEdges();
+
+    let guard = 0;
+    while (active.size > OWNER_COUNT && guard < 500000) {
+      if (edges.length === 0) rebuildEdges();
+
+      const e = edges[Math.floor(rng()*edges.length)];
+      const a = e[0], b = e[1];
+      if (!active.has(a) || !active.has(b)) { guard++; continue; }
+
+      const sa = size.get(a) || 0;
+      const sb = size.get(b) || 0;
+      if (sa + sb > MAX_TRACTS_PER_OWNER) { guard++; continue; }
+
+      // Merge b into a (canonical = a)
+      for (let r=0; r<ROWS; r++){
+        for (let c=0; c<COLS; c++){
+          if (grid[r][c] === b) grid[r][c] = a;
+        }
+      }
+      size.set(a, sa + sb);
+      size.delete(b);
+      active.delete(b);
+      guard++;
+    }
+
+    // Reindex active owners to 0..N-1
+    const ids = Array.from(active).sort((x,y)=>x-y);
+    const map = new Map();
+    ids.forEach((id, idx) => map.set(id, idx));
+
+    ownerOf = new Array(ROWS);
+    parcels = new Array(ids.length);
+    for (let i=0;i<parcels.length;i++) parcels[i]=[];
+
+    for (let r=0; r<ROWS; r++){
+      ownerOf[r] = new Array(COLS);
+      for (let c=0; c<COLS; c++){
+        const oid = map.get(grid[r][c]);
+        ownerOf[r][c] = oid;
+        parcels[oid].push({r, c});
+      }
+    }
+
+    // Sanity: exact counts
+    // If merging loop didn't hit exactly OWNER_COUNT due to max-size constraints, we still proceed with what we got.
+    // But we expect exact 1460 almost always.
+    return parcels.length;
+  }
+
+  function assignLNI(seedStr) {
+    const rng = mulberry32(hashString(seedStr + '|lni'));
+    const N = parcels.length;
+    const lniCount = Math.round(LNI_RATE * N);
+    lniSet = new Set();
+    // sample without replacement
+    const pool = [];
+    for (let i=0;i<N;i++){ if (!protectedOwners.has(i)) pool.push(i); }
+// Fisher-Yates partially
+    for (let i=0; i<lniCount; i++){
+      const j = i + Math.floor(rng() * (N - i));
+      const tmp = pool[i]; pool[i]=pool[j]; pool[j]=tmp;
+      lniSet.add(pool[i]);
+    }
+  }
+
+
+  function assignPN(seedStr){
+    const rng = mulberry32(hashString(seedStr + '|pn'));
+    const N = parcels.length;
+    const candidates = [];
+    for (let i=0;i<N;i++){
+      if (protectedOwners.has(i)) continue;
+      if (!lniSet.has(i)) candidates.push(i);
+    }
+    const pnCount = Math.round(PN_RATE * candidates.length);
+    pnSet = new Set();
+    for (let i=0;i<pnCount;i++){
+      const j = i + Math.floor(rng() * (candidates.length - i));
+      const tmp = candidates[i]; candidates[i]=candidates[j]; candidates[j]=tmp;
+      pnSet.add(candidates[i]);
+    }
+  }
+
+  function initPendingOwners(seedStr){
+    const rng = mulberry32(hashString(seedStr + '|pendingOwners'));
+    const N = parcels.length;
+    ownerPendingDuration = new Array(N).fill(0);
+
+    const pendingCount = Math.round(PENDING_OWNER_RATE * N);
+    const owners = [];
+    for (let i=0;i<N;i++){ if (!protectedOwners.has(i)) owners.push(i); }
+    for (let i=0;i<pendingCount;i++){
+      const j = i + Math.floor(rng() * (N - i));
+      const tmp = owners[i]; owners[i]=owners[j]; owners[j]=tmp;
+    }
+    const chosen = owners.slice(0, pendingCount);
+
+    const totalW = PENDING_BUCKETS.reduce((a,b)=>a+b.w,0);
+    function pickDuration(){
+      let roll = rng() * totalW;
+      for (const b of PENDING_BUCKETS){
+        roll -= b.w;
+        if (roll <= 0) return b.d;
+      }
+      return PENDING_BUCKETS[PENDING_BUCKETS.length-1].d;
+    }
+
+    for (const oid of chosen){
+      ownerPendingDuration[oid] = pickDuration(); // 1..7 or -1
+    }
+  }
+
+
+  function resetState() {
+    const N = parcels.length;
+    ownerState = new Array(N).fill(0);
+    revealed = new Array(N).fill(false);
+
+    clicks = 0;
+    daySkip = 0;
+    gOwners = 0; pOwners = 0; rOwners = 0;
+    gTracts = 0; pTracts = 0; rTracts = 0;
+    pendNow = 0;
+
+    ownerPendingEnd = new Array(parcels.length).fill(0);
+    connected = false;
+    updateUI();
+  }
+
+  function newGame() {
+    syncRatesFromControls();
+
+    seed = randomSeed();
+    elSeed.textContent = seed;
+
+    // Generate ownership + LNI + PN + Pending
+    const actualOwners = generateOwnership(seed);
+    protectedOwners = new Set([ownerOf[START.r][START.c], ownerOf[END.r][END.c]]);
+    assignLNI(seed);
+    assignPN(seed);
+    initPendingOwners(seed);
+
+    // Ensure protected owners are always Granted (green)
+    for (const oid of protectedOwners){ lniSet.delete(oid); pnSet.delete(oid); ownerPendingDuration[oid] = 0; ownerPendingEnd[oid] = 0; }
+
+    resetState();
+
+    // Auto-reveal start cluster as first contact (feels like field workflow)
+    revealClusterAt(START.r, START.c);
+
+    draw();
+    updateUI();
+  }
+
+  // --- Utilities ---
+  function randomSeed(){
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // avoid confusing chars
+    let s = '';
+    for (let i=0;i<8;i++) s += chars[Math.floor(Math.random()*chars.length)];
+    return s;
+  }
+
+  function getCSS(varName){
+    return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  }
+
+  // Hash string -> uint32
+  function hashString(str){
+    let h = 2166136261 >>> 0;
+    for (let i=0; i<str.length; i++){
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // Mulberry32 PRNG
+  function mulberry32(a){
+    return function(){
+      let t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+  }
+
+  // Kick off
+  syncRatesFromControls();
+  newGame();
+
+  // Resize redraw on window resize
+  window.addEventListener('resize', () => draw());
+
+  setInterval(() => { flashOn = !flashOn; draw(); }, 2000);
+
+})();
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+    // Create styled +1 Day button
+    const btn = document.createElement("button");
+    btn.id = "plusDay";
+    btn.textContent = "+1 Day";
+    btn.style.marginLeft = "16px";
+    btn.style.padding = "6px 16px";
+    btn.style.borderRadius = "20px";
+    btn.style.border = "2px solid rgba(255,255,255,0.75)";
+    btn.style.background = "rgba(59,130,246,0.20)";
+    btn.style.color = "#ffffff";
+    btn.style.fontWeight = "600";
+    btn.style.boxShadow = "0 0 0 3px rgba(59,130,246,0.35)";
+    btn.style.cursor = "pointer";
+
+    // Find legend row (where the color pills exist)
+    const legendRow = document.querySelector(".legend");
+    if (legendRow){
+        legendRow.appendChild(btn);
+    }
+
+    // Hook up behavior (uses existing global daySkip/checkConnected/etc.)
+    btn.addEventListener("click", function(){
+        if (typeof daySkip !== "undefined"){
+            daySkip += 1;
+            if (typeof checkConnected === "function") connected = checkConnected();
+            if (typeof updateUI === "function") updateUI();
+            if (typeof draw === "function") draw();
+        }
+    });
+});
+</script>
+
+</body>
+</html>
